@@ -159,7 +159,7 @@ document.getElementById("label").textContent = P.get("t") || "Phân công văn b
 document.getElementById("brief").textContent = P.get("b") || "";
 (() => {                       // thông tin đọc từ giấy mời: ai chủ trì cuộc họp, lúc nào, ở đâu
   const box = document.getElementById("info");
-  [["👤 Chủ trì cuộc họp: ", P.get("ct")], ["🕑 ", P.get("tg")], ["📍 ", P.get("dd")]].forEach(([k, v]) => {
+  [["👤 Chủ trì cuộc họp: ", P.get("ct")], ["🕑 ", P.get("tg")], ["📍 ", P.get("dd")], ["👥 Thành phần: ", P.get("tp")], ["📨 Về phía Bộ Tài chính: ", P.get("bt")]].forEach(([k, v]) => {
     if (!v) return;
     const d = document.createElement("div"); const b = document.createElement("b"); b.textContent = k; d.appendChild(b); d.appendChild(document.createTextNode(v)); box.appendChild(d);
   });
