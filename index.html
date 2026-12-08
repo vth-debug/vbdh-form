@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Phân công văn bản</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root { --bg: var(--tg-theme-bg-color, #fff); --tx: var(--tg-theme-text-color, #111); --hint: var(--tg-theme-hint-color, #888);
+    --btn: var(--tg-theme-button-color, #2481cc); --btx: var(--tg-theme-button-text-color, #fff); --sec: var(--tg-theme-secondary-bg-color, #f1f1f4); }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 14px 14px 120px; font: 16px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--tx); }
+  h1 { font-size: 17px; margin: 0 0 2px; font-weight: 600; }
+  .brief { color: var(--hint); font-size: 14px; margin-bottom: 14px; }
+  label { display: block; font-size: 13px; color: var(--hint); margin: 14px 0 4px; }
+  .box { position: relative; background: var(--sec); border-radius: 10px; padding: 6px 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { background: var(--btn); color: var(--btx); border-radius: 14px; padding: 3px 10px; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+  .chip b { font-weight: 400; cursor: pointer; opacity: .85; }
+  input, textarea, select { width: 100%; border: 0; background: transparent; color: var(--tx); font: inherit; padding: 6px 2px; outline: none; }
+  textarea { min-height: 60px; resize: vertical; }
+  .dd { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; background: var(--bg); border: 1px solid rgba(128,128,128,.3); border-radius: 10px; margin-top: 4px; max-height: 260px; overflow: auto; }
+  .dd div { padding: 9px 12px; border-bottom: 1px solid rgba(128,128,128,.15); font-size: 15px; }
+  .dd div small { color: var(--hint); margin-left: 6px; }
+  .dd div.on { background: var(--sec); }
+  .row { display: flex; gap: 8px; margin-top: 20px; }
+  button { flex: 1; border: 0; border-radius: 10px; padding: 13px; font: inherit; font-weight: 600; background: var(--sec); color: var(--tx); }
+  button.go { background: var(--btn); color: var(--btx); }
+  .err { color: #d33; font-size: 14px; min-height: 18px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h1 id="label">Phân công văn bản</h1>
+<div class="brief" id="brief"></div>
+
+<label>Trình LĐB</label>
+<div class="box" id="boxL"><div class="chips" id="chipsL"></div><input id="inL" placeholder="gõ tqp, ndc, tạ anh…" autocomplete="off"><div class="dd" id="ddL" hidden></div></div>
+
+<label>Chủ trì</label>
+<div class="box" id="boxP"><div class="chips" id="chipsP"></div><input id="inP" placeholder="gõ nsnn, đtptht, pháp chế…" autocomplete="off"><div class="dd" id="ddP" hidden></div></div>
+
+<label>Phối hợp</label>
+<div class="box" id="boxC"><div class="chips" id="chipsC"></div><input id="inC" placeholder="gõ để thêm đơn vị…" autocomplete="off"><div class="dd" id="ddC" hidden></div></div>
+
+<label>Ghi chú</label>
+<div class="box"><textarea id="inN" placeholder="gõ tự do"></textarea></div>
+
+<label>Độ khẩn</label>
+<div class="box"><select id="inU"><option value="THUONG">Thường</option><option value="KHAN">Khẩn</option><option value="THUONG_KHAN">Thượng khẩn</option><option value="HOA_TOC">Hỏa tốc</option></select></div>
+
+<div class="err" id="err"></div>
+<div class="row"><button id="bPrev">Cập nhật xem trước</button><button class="go" id="bGo">✅ Trình LĐVP</button></div>
+
+<script>
+// Danh sách đơn vị lấy từ VBĐH (mã | mã số | tên). Danh sách lãnh đạo Bộ do bot gửi kèm khi mở form.
+const UNITS = `ĐU|15|Đảng ủy Bộ Tài Chính
+UBKTĐU||Ủy ban Kiểm tra Đảng ủy Bộ
+BTCĐU||Ban Tổ chức Đảng ủy Bộ
+BTGDVĐU||Ban Tuyên giáo và Dân vận Đảng ủy Bộ
+VPB|18|Văn phòng
+NSNN|02|Vụ Ngân sách nhà nước
+TDDT|89|Vụ Giám sát và Thẩm định đầu tư
+TCNH|01|Vụ Các định chế tài chính
+PC|03|Vụ Pháp chế
+ĐT|08|Vụ Đầu tư và Phát triển hạ tầng
+HCSN|09|Vụ Tài chính hành chính sự nghiệp
+VUI|10|Vụ Quốc phòng an ninh đặc biệt (Vụ I)
+QLDT|58|Cục Quản lý đấu thầu
+CĐ|14|Văn phòng công đoàn Bộ tài chính
+CST|05|Vụ Chính sách thuế phí và lệ phí
+TCCB|11|Vụ Tổ chức cán bộ
+QLCS|21|Cục Quản lý công sản
+QLNo|19|Cục Quản lý nợ và kinh tế đối ngoại
+ĐTN|16|Văn phòng Đoàn thanh niên
+QLBH|24|Cục Quản lý giám sát bảo hiểm
+CĐKT|06|Cục Quản lý giám sát kế toán kiểm toán
+QLG|23|Cục Quản lý giá
+THTK|22|Cục Công nghệ thông tin và chuyển đổi số
+TCDN|25|Cục Phát triển doanh nghiệp nhà nước
+KHTC|20|Cục Kế hoạch - Tài chính
+VKTDP|56|Vụ Kinh tế địa phương và lãnh thổ
+CLTC|33|Viện Chiến lược và Chính sách kinh tế - tài chính
+KBNN|26|Kho bạc Nhà nước
+TCT|27|Cục Thuế
+TCHQ|28|Cục Hải quan
+TCDT|29|Cục Dự trữ Nhà nước
+HVTC|32|Học viện Tài chính
+UBCK|30|Ủy ban Chứng khoán Nhà nước
+DHTC-MKT|39|Trường Đại học Tài chính - Marketing
+NXBTC|35|Nhà xuất bản Kinh tế - Tài chính
+DHTC-KT|38|Trường Đại học Tài chính – Kế toán
+DHTC-QTKD|40|Trường Đại học Tài chính – Quản trị kinh doanh
+BDCB|90|Trường Bồi dưỡng cán bộ Kinh tế - Tài chính
+TTLKCKVN|48|Tổng công ty Lưu ký và Bù trừ chứng khoán Việt Nam
+CTMBNVN|44|Công ty Mua bán nợ Việt Nam
+SGDCKVN|623|Sở Giao dịch chứng khoán Việt Nam
+SGDCKHN|46|Sở Giao dịch chứng khoán Hà Nội
+SGDCKHCM|47|Sở Giao dịch chứng khoán Tp. Hồ Chí Minh
+BCSD|54|Văn phòng Ban cán sự Đảng Bộ Tài chính
+NNBTCSS|42|Nhà nghỉ Bộ Tài chính tại Sầm Sơn (Thanh Hóa)
+CTSXDT|45|Công ty TNHH Xổ số điện toán
+STQG|68|Trung tâm đổi mới sáng tạo Quốc gia
+CTK|61|Cục Thống kê
+QLQH|57|Vụ Quản lý quy hoạch
+DNTN|59|Cục Phát triển doanh nghiệp tư nhân và kinh tế tập thể
+DTNN|60|Cục Đầu tư nước ngoài
+QPTDN||Quỹ phát triển doanh nghiệp nhỏ và vừa
+TCDKTDN||Trường Cao đẳng Kinh tế - kế hoạch Đà Nẵng
+BTCDT|64|Báo Tài chính - Đầu tư
+LNVN||Tổng công ty Lâm nghiệp Việt Nam
+BHXH|67|Bảo hiểm xã hội Việt Nam
+NLQG||Tập đoàn Công nghiệp - Năng lượng Quốc gia Việt Nam
+TCKTTC|65|Tạp chí Kinh tế - Tài chính
+CSVN||Tập đoàn Công nghiệp Cao su Việt Nam
+ĐLVN||Tập đoàn Điện lực Việt Nam
+TKSVN||Tập đoàn Công nghiệp Than - Khoáng sản Việt Nam
+HVCSPT|66|Học viện Chính sách và Phát triển
+HCVN||Tập đoàn Hóa chất Việt Nam
+XDVN||Tập đoàn Xăng dầu Việt Nam
+BCVT||Tập đoàn Bưu chính Viễn thông Việt Nam
+HKVN||Tổng Công ty Hàng không Việt Nam
+HHVN||Tổng Công ty Hàng hải Việt Nam
+ĐSVN||Tổng Công ty Đường sắt Việt Nam
+CHKVN||Tổng Công ty Cảng Hàng không Việt Nam
+LTVN||Tổng Công ty Lương thực miền Nam
+CPVN||Tổng Công ty Cà phê Việt Nam
+ĐTPTCT||Tổng Công ty Đầu tư phát triển đường cao tốc Việt Nam
+VNN||Tổng Công ty Đầu tư và Kinh doanh vốn nhà nước
+NHPT||Ngân hàng Phát triển Việt Nam
+CTYSĐ||Tổng Công ty Sông Đà - CTCP
+TĐBV||Tập đoàn Bảo Việt
+DMVN||Tập đoàn Dệt May Việt Nam
+TLVN||Tổng Công ty Thuốc lá Việt Nam
+TVN||Tổng Công ty Thép Việt Nam - CTCP
+LTMB||Tổng Công ty Lương thực miền Bắc`.split("\n").map(l => { const [code, ic, name] = l.split("|"); return { code, ic, name }; });
+
+const noAcc = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+const STRIP_U = /^(vu|cuc|van phong|vien|truong|tong cong ty|tap doan|ban|uy ban|so|hoc vien|bao|tap chi|nha xuat ban|kho bac|quy)\s+/;
+const STRIP_L = /^(bo truong|thu truong|pho thu tuong|thu tuong)\s+/;
+function shortOf(name, strip) {
+  let n = noAcc(name).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  n = n.replace(strip, "");
+  return n.split(" ").filter(w => w && w !== "va").map(w => w[0]).join("");
+}
+UNITS.forEach(u => { u.sh = shortOf(u.name, STRIP_U); u.n = noAcc(u.name); });
+
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const P = new URLSearchParams(location.hash.slice(1));
+const LEADERS = (P.get("al") || "").split(";").filter(Boolean).map(x => { const [id, name] = x.split("~"); return { code: id, sh: shortOf(name, STRIP_L), name, n: noAcc(name) }; });
+document.getElementById("label").textContent = P.get("t") || "Phân công văn bản";
+document.getElementById("brief").textContent = P.get("b") || "";
+
+const st = {
+  L: (P.get("l") || "").split(",").filter(Boolean).map(c => LEADERS.find(x => x.code === c)).filter(Boolean),
+  P: (P.get("p") || "").split(",").filter(Boolean).map(c => UNITS.find(x => x.code === c)).filter(Boolean).slice(0, 1),
+  C: (P.get("c") || "").split(",").filter(Boolean).map(c => UNITS.find(x => x.code === c)).filter(Boolean)
+};
+document.getElementById("inN").value = P.get("n") || "";
+document.getElementById("inU").value = P.get("u") || "THUONG";
+
+function score(x, t) {
+  if (!t) return 1;
+  const tt = t.replace(/\s+/g, "");
+  if (x.sh === tt || noAcc(x.code) === tt || (x.ic && x.ic === tt)) return 100;
+  if (x.sh.startsWith(tt) || noAcc(x.code).startsWith(tt)) return 60;
+  if (x.n.replace(/\s+/g, "").includes(tt)) return 30;
+  const w = t.split(/\s+/).filter(Boolean);
+  if (w.length > 1 && w.every(v => x.n.includes(v))) return 20;
+  return 0;
+}
+function render(f) {
+  const box = document.getElementById("chips" + f);
+  box.innerHTML = "";
+  st[f].forEach((x, i) => {
+    const c = document.createElement("span"); c.className = "chip";
+    c.textContent = x.name + " ";
+    const b = document.createElement("b"); b.textContent = "✕"; b.onclick = () => { st[f].splice(i, 1); render(f); };
+    c.appendChild(b); box.appendChild(c);
+  });
+}
+function setup(f, pool, multi) {
+  const inp = document.getElementById("in" + f), dd = document.getElementById("dd" + f);
+  const show = () => {
+    const t = noAcc(inp.value).trim();
+    const items = pool().map(x => ({ x, s: score(x, t) })).filter(o => o.s > 0 && !st[f].includes(o.x))
+      .sort((a, b) => b.s - a.s || a.x.name.localeCompare(b.x.name, "vi")).slice(0, 12);
+    dd.innerHTML = "";
+    if (!t && f !== "L") { dd.hidden = true; return; }
+    items.forEach((o, k) => {
+      const d = document.createElement("div"); if (!k) d.className = "on";
+      d.textContent = o.x.name;
+      const sm = document.createElement("small"); sm.textContent = [o.x.ic, o.x.sh].filter(Boolean).join(" · "); d.appendChild(sm);
+      d.onmousedown = e => { e.preventDefault(); pick(o.x); };
+      dd.appendChild(d);
+    });
+    dd.hidden = !items.length;
+    dd._first = items[0] && items[0].x;
+  };
+  const pick = x => {
+    if (multi) st[f].push(x); else st[f] = [x];
+    if (f === "P") st.C = st.C.filter(y => y !== x);
+    if (f === "C") st.P = st.P.filter(y => y !== x), render("P");
+    inp.value = ""; render(f); dd.hidden = true;
+    if (multi) { inp.focus(); show(); } else inp.blur();
+  };
+  inp.addEventListener("input", show);
+  inp.addEventListener("focus", show);
+  inp.addEventListener("blur", () => setTimeout(() => dd.hidden = true, 150));
+  inp.addEventListener("keydown", e => { if (e.key === "Enter" && dd._first && !dd.hidden) { e.preventDefault(); pick(dd._first); } });
+  render(f);
+}
+setup("L", () => LEADERS, true);
+setup("P", () => UNITS, false);
+setup("C", () => UNITS, true);
+
+function send(go) {
+  const err = document.getElementById("err");
+  const left = [["L", "Trình LĐB"], ["P", "Chủ trì"], ["C", "Phối hợp"]].find(([f]) => document.getElementById("in" + f).value.trim());
+  if (left) { err.textContent = "Ô " + left[1] + " còn chữ chưa chọn – chạm vào tên trong danh sách gợi ý (hoặc xoá chữ đi)"; return; }
+  if (go && !st.L.length) { err.textContent = "Chọn Trình LĐB trước khi trình"; return; }
+  const data = { v: 1, d: P.get("d"), L: st.L.map(x => x.code), P: st.P[0] ? st.P[0].code : "", C: st.C.map(x => x.code),
+    N: document.getElementById("inN").value.trim().slice(0, 1000), U: document.getElementById("inU").value, go: !!go };
+  if (!tg || !tg.sendData) { err.textContent = "Hãy mở form bằng nút trong Telegram"; return; }
+  tg.sendData(JSON.stringify(data));      // Telegram gửi về bot rồi tự đóng form
+}
+document.getElementById("bPrev").onclick = () => send(false);
+document.getElementById("bGo").onclick = () => send(true);
+document.querySelectorAll("input,textarea").forEach(el => el.addEventListener("input", () => document.getElementById("err").textContent = ""));
+</script>
+</body>
+</html>
