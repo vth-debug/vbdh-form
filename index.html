@@ -147,7 +147,11 @@ UNITS.forEach(u => { u.sh = shortOf(u.name, STRIP_U); u.n = noAcc(u.name); });
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
 const P = new URLSearchParams(location.hash.slice(1));
-const LEADERS = (P.get("al") || "").split(";").filter(Boolean).map(x => { const [id, name] = x.split("~"); return { code: id, sh: shortOf(name, STRIP_L), name, n: noAcc(name) }; });
+const LEADERS = (P.get("al") || "").split(";").filter(Boolean).map(x => { const [id, name, vcode] = x.split("~"); return { code: id, vcode: vcode || id, sh: shortOf(name, STRIP_L), name, n: noAcc(name) }; });
+UNITS.forEach(u => u.vcode = u.code);
+// tên tắt anh tự đặt / đã dạy bot: tat~PTT4, tc~HCSN …
+const KA = {}; (P.get("ka") || "").split(";").filter(Boolean).forEach(x => { const [k, v] = x.split("~"); if (k && v) KA[noAcc(k)] = v; });
+const LEARNT = [];
 document.getElementById("label").textContent = P.get("t") || "Phân công văn bản";
 document.getElementById("brief").textContent = P.get("b") || "";
 
@@ -161,6 +165,7 @@ document.getElementById("inU").value = P.get("u") || "THUONG";
 
 function score(x, t) {
   if (!t) return 1;
+  if (KA[t] && (KA[t] === x.vcode || noAcc(KA[t]) === noAcc(x.vcode))) return 150;
   const tt = t.replace(/\s+/g, "");
   if (x.sh === tt || noAcc(x.code) === tt || (x.ic && x.ic === tt)) return 100;
   if (x.sh.startsWith(tt) || noAcc(x.code).startsWith(tt)) return 60;
@@ -169,6 +174,9 @@ function score(x, t) {
   if (w.length > 1 && w.every(v => x.n.includes(v))) return 20;
   return 0;
 }
+function ed(a, b) { const d = Array.from({ length: a.length + 1 }, (_, i) => [i].concat(Array(b.length).fill(0))); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)); return d[a.length][b.length]; }
+function near(x, t) { const f = t.replace(/\s+/g, ""); const v = Math.min(ed(f, x.sh), ed(f, noAcc(x.code))); return v <= Math.max(2, Math.ceil(f.length / 2)) ? v : 99; }
 function render(f) {
   const box = document.getElementById("chips" + f);
   box.innerHTML = "";
@@ -187,6 +195,9 @@ function setup(f, pool, multi) {
       .sort((a, b) => b.s - a.s || a.x.name.localeCompare(b.x.name, "vi")).slice(0, 12);
     dd.innerHTML = "";
     if (!t && f !== "L") { dd.hidden = true; return; }
+    if (t && !items.length) {             // không khớp gì: đưa danh sách gần đúng để anh chọn (chọn xong bot nhớ chữ tắt này)
+      pool().filter(x => !st[f].includes(x)).map(x => ({ x, s: near(x, t) })).filter(o => o.s < 99).sort((a, b) => a.s - b.s).slice(0, 8).forEach(o => items.push(o));
+    }
     items.forEach((o, k) => {
       const d = document.createElement("div"); if (!k) d.className = "on";
       d.textContent = o.x.name;
@@ -198,11 +209,13 @@ function setup(f, pool, multi) {
     dd._first = items[0] && items[0].x;
   };
   const pick = x => {
+    const typed = noAcc(inp.value).trim();
+    if (typed && score(x, typed) < 100 && typed.length <= 20) LEARNT.push([typed, x.vcode]);     // chữ tắt mới: gửi về bot để nhớ
     if (multi) st[f].push(x); else st[f] = [x];
     if (f === "P") st.C = st.C.filter(y => y !== x);
     if (f === "C") st.P = st.P.filter(y => y !== x), render("P");
     inp.value = ""; render(f); dd.hidden = true;
-    if (multi) { inp.focus(); show(); } else inp.blur();
+    if (multi) inp.focus(); else inp.blur();          // chọn xong: đóng danh sách, gõ tiếp để thêm
   };
   inp.addEventListener("input", show);
   inp.addEventListener("focus", show);
@@ -220,7 +233,7 @@ function send(go) {
   if (left) { err.textContent = "Ô " + left[1] + " còn chữ chưa chọn – chạm vào tên trong danh sách gợi ý (hoặc xoá chữ đi)"; return; }
   if (go && !st.L.length) { err.textContent = "Chọn Trình LĐB trước khi trình"; return; }
   const data = { v: 1, d: P.get("d"), L: st.L.map(x => x.code), P: st.P[0] ? st.P[0].code : "", C: st.C.map(x => x.code),
-    N: document.getElementById("inN").value.trim().slice(0, 1000), U: document.getElementById("inU").value, go: !!go };
+    N: document.getElementById("inN").value.trim().slice(0, 1000), U: document.getElementById("inU").value, go: !!go, A: LEARNT.slice(-10) };
   if (!tg || !tg.sendData) { err.textContent = "Hãy mở form bằng nút trong Telegram"; return; }
   tg.sendData(JSON.stringify(data));      // Telegram gửi về bot rồi tự đóng form
 }
