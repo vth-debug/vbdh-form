@@ -232,7 +232,7 @@ function send(go) {
   const left = [["L", "Trình LĐB"], ["P", "Chủ trì"], ["C", "Phối hợp"]].find(([f]) => document.getElementById("in" + f).value.trim());
   if (left) { err.textContent = "Ô " + left[1] + " còn chữ chưa chọn – chạm vào tên trong danh sách gợi ý (hoặc xoá chữ đi)"; return; }
   if (go && !st.L.length) { err.textContent = "Chọn Trình LĐB trước khi trình"; return; }
-  const data = { v: 1, d: P.get("d"), L: st.L.map(x => x.code), P: st.P[0] ? st.P[0].code : "", C: st.C.map(x => x.code),
+  const data = { v: 1, d: P.get("d") || "", doc: P.get("doc") || "", L: st.L.map(x => x.code), P: st.P[0] ? st.P[0].code : "", C: st.C.map(x => x.code),
     N: document.getElementById("inN").value.trim().slice(0, 1000), U: document.getElementById("inU").value, go: !!go, A: LEARNT.slice(-10) };
   if (!tg || !tg.sendData) { err.textContent = "Hãy mở form bằng nút trong Telegram"; return; }
   tg.sendData(JSON.stringify(data));      // Telegram gửi về bot rồi tự đóng form
