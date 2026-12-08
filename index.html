@@ -26,20 +26,23 @@
   .row { display: flex; gap: 8px; margin-top: 20px; }
   button { flex: 1; border: 0; border-radius: 10px; padding: 13px; font: inherit; font-weight: 600; background: var(--sec); color: var(--tx); }
   button.go { background: var(--btn); color: var(--btx); }
+  .info { background: var(--sec); border-radius: 10px; padding: 8px 12px; font-size: 14px; margin-bottom: 6px; }
+  .info div { margin: 2px 0; } .info b { font-weight: 600; }
   .err { color: #d33; font-size: 14px; min-height: 18px; margin-top: 8px; }
 </style>
 </head>
 <body>
 <h1 id="label">Phân công văn bản</h1>
 <div class="brief" id="brief"></div>
+<div class="info" id="info" hidden></div>
 
 <label>Trình LĐB</label>
 <div class="box" id="boxL"><div class="chips" id="chipsL"></div><input id="inL" placeholder="gõ tqp, ndc, tạ anh…" autocomplete="off"><div class="dd" id="ddL" hidden></div></div>
 
-<label>Chủ trì</label>
+<label>Đơn vị chủ trì</label>
 <div class="box" id="boxP"><div class="chips" id="chipsP"></div><input id="inP" placeholder="gõ nsnn, đtptht, pháp chế…" autocomplete="off"><div class="dd" id="ddP" hidden></div></div>
 
-<label>Phối hợp</label>
+<label>Đơn vị phối hợp</label>
 <div class="box" id="boxC"><div class="chips" id="chipsC"></div><input id="inC" placeholder="gõ để thêm đơn vị…" autocomplete="off"><div class="dd" id="ddC" hidden></div></div>
 
 <label>Ghi chú</label>
@@ -154,6 +157,14 @@ const KA = {}; (P.get("ka") || "").split(";").filter(Boolean).forEach(x => { con
 const LEARNT = [];
 document.getElementById("label").textContent = P.get("t") || "Phân công văn bản";
 document.getElementById("brief").textContent = P.get("b") || "";
+(() => {                       // thông tin đọc từ giấy mời: ai chủ trì cuộc họp, lúc nào, ở đâu
+  const box = document.getElementById("info");
+  [["👤 Chủ trì cuộc họp: ", P.get("ct")], ["🕑 ", P.get("tg")], ["📍 ", P.get("dd")]].forEach(([k, v]) => {
+    if (!v) return;
+    const d = document.createElement("div"); const b = document.createElement("b"); b.textContent = k; d.appendChild(b); d.appendChild(document.createTextNode(v)); box.appendChild(d);
+  });
+  box.hidden = !box.children.length;
+})();
 
 const st = {
   L: (P.get("l") || "").split(",").filter(Boolean).map(c => LEADERS.find(x => x.code === c)).filter(Boolean),
